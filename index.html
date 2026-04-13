@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>틱공새 계산기</title>
+
+<style>
+body { font-family:-apple-system; background:#f2f4f7; padding:15px; margin:0; font-size:20px; }
+.card { background:white; padding:20px; margin-bottom:20px; border-radius:20px; }
+
+textarea {
+  width:100%;
+  padding:14px;
+  margin:6px 0;
+  border-radius:12px;
+  border:1px solid #ddd;
+  font-size:16px;
+  min-height:60px;
+}
+
+button { width:100%; padding:14px; border:none; border-radius:12px; }
+.calc { background:#007aff; color:white; }
+.reset { background:#e5e5ea; }
+
+table { width:100%; }
+td { padding:6px; vertical-align:top; }
+
+.totalText { font-size:26px; font-weight:bold; }
+
+#rateBox { font-size:16px; margin-bottom:10px; }
+</style>
+</head>
+
+<body>
+
+<h2>📊 틱공새 계산기</h2>
+
+<div id="rateBox">환율 불러오는중...</div>
+
+<div class="card">
+  <div>틱띠기 (카톡 붙여넣기)</div>
+  <table id="tickTable"></table>
+
+  <button class="calc" onclick="calcTick()">계산</button>
+  <button class="reset" onclick="resetAll()">리셋</button>
+
+  <div id="total" class="totalText"></div>
+</div>
+
+<script>
+const accounts = ["마권1","마권2","마권3","마권4","마권5","마권6","마권7"];
+const table = document.getElementById("tickTable");
+
+accounts.forEach((acc,i)=>{
+  table.innerHTML += `
+  <tr>
+    <td>${acc}</td>
+    <td><textarea id="buyMsg${i}" placeholder="매수 카톡"></textarea></td>
+    <td><textarea id="sellMsg${i}" placeholder="매도 카톡"></textarea></td>
+    <td id="res${i}"></td>
+  </tr>`;
+});
+
+let exchangeRate = 0;
+
+/* ✅ 환율 가져오기 (구글 데이터) */
+async function loadRate(){
+  try{
+    const res = await fetch("https://query1.finance.google.com/v7/finance/quote?symbols=USDKRW=X");
+    const data = await res.json();
+
+    exchangeRate = data.quoteResponse.result[0].regularMarketPrice;
+
+    document.getElementById("rateBox").innerText =
+      "환율: " + exchangeRate.toLocaleString();
+  }catch(e){
+    document.getElementById("rateBox").innerText = "환율 불러오기 실패";
+  }
+}
+
+/* 파싱 */
+function extractUSD(text){
+  if(!text) return 0;
+  const m = text.match(/체결금액\s*:\s*USD\s*([\d,\.]+)/);
+  return m ? parseFloat(m[1].replace(/,/g,"")) : 0;
+}
+
+/* 계산 */
+function calcTick(){
+  let total=0;
+
+  accounts.forEach((acc,i)=>{
+    const buy=extractUSD(document.getElementById(`buyMsg${i}`).value);
+    const sell=extractUSD(document.getElementById(`sellMsg${i}`).value);
+
+    const krw=Math.floor((sell-buy)*exchangeRate/10000);
+
+    document.getElementById(`res${i}`).innerText =
+      krw.toLocaleString()+"만";
+
+    total+=krw;
+  });
+
+  document.getElementById("total").innerText =
+    "총합: "+total.toLocaleString()+"만";
+}
+
+/* 리셋 */
+function resetAll(){
+  document.querySelectorAll("textarea").forEach(i=>{i.value="";});
+  document.querySelectorAll("[id^='res']").forEach(e=>e.innerText="");
+  document.getElementById("total").innerText="";
+}
+
+window.onload = loadRate;
+</script>
+
+</body>
+</html>
